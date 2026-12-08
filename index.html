@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>小鹤双拼 · AI自动驾驶教练</title>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部栏 -->
+    <header class="topbar">
+      <button id="btn-open-menu" type="button" class="chapter-trigger">
+        <span id="top-chapter-name">第1章 · 翘舌三兄弟</span>
+        <span id="top-level-pill" class="level-pill">L1</span>
+        <span style="color:var(--muted);font-size:11px;">▾</span>
+      </button>
+      <div class="top-actions">
+        <span id="mastery-stat" class="icon-btn" style="cursor:default;font-family:monospace;">0/23键</span>
+        <button id="btn-sound" type="button" class="icon-btn" title="按键音效">🔊</button>
+        <button id="btn-theme" type="button" class="icon-btn" title="切换亮/暗主题">🌓</button>
+      </div>
+    </header>
+
+    <!-- 五阶自动驾驶进度轨（可点击任意阶梯体验或跳级） -->
+    <nav class="ladder-bar">
+      <button data-lvl="L1" class="ladder-step">L1 认路</button>
+      <button data-lvl="L2" class="ladder-step">L2 单字盲打</button>
+      <button data-lvl="L3" class="ladder-step">L3 双字词</button>
+      <button data-lvl="L4" class="ladder-step">L4 脱拼短语</button>
+      <button data-lvl="L5" class="ladder-step">L5 复杂长句</button>
+    </nav>
+
+    <!-- 中央主练习舞台 -->
+    <main class="stage-box">
+      <div id="banner-slot"></div>
+
+      <div class="coach-bar">
+        <div id="coach-msg" style="flex:1;min-width:180px;"></div>
+        <div id="focus-dots" class="focus-dots"></div>
+      </div>
+
+      <div id="arena" class="arena-center"></div>
+
+      <div class="stage-footer">
+        <span id="queue-progress">进度 1/6</span>
+        <span id="sub-hint">两下一字 · 自动推进</span>
+      </div>
+    </main>
+
+    <!-- 底部沉底人体工学26键触控键盘 -->
+    <section class="keyboard-wrap">
+      <div class="kb-legend">
+        <div class="legend-tags" id="legend-tags">
+          <span class="l-tag z-1">中排鼻音</span>
+          <span class="l-tag z-2">右下滨鸟面</span>
+          <span class="l-tag z-3">左下走夏草</span>
+          <span class="l-tag z-4">上中软月云</span>
+          <span class="l-tag z-5">两翼翘舌</span>
+        </div>
+        <button id="btn-toggle-zone" type="button" style="border:none;background:none;color:var(--primary);font-size:11px;cursor:pointer;padding:0 4px;">
+          领地色: 开
+        </button>
+      </div>
+      <div id="kb-container" style="display:flex;flex-direction:column;gap:5px;"></div>
+    </section>
+  </div>
+
+  <!-- 章节选择 / 直达长句 / 跨端同步抽屉 -->
+  <div id="menu-modal" class="modal-mask">
+    <div class="modal-panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <strong style="font-size:15px;">训练导航与跨端同步</strong>
+        <button id="btn-close-menu" type="button" class="icon-btn">关闭 ✕</button>
+      </div>
+
+      <div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+          自动驾驶模式会按「认路 → 单字盲打 ≤1.3s → 双字词 → 脱拼短语 → 复杂长句」自动晋级，你也可随时手动跳章：
+        </div>
+        <div id="chapter-list" class="ch-grid"></div>
+        <button id="btn-jump-l5" type="button" class="primary-btn" style="width:100%;margin-top:10px;">
+          🚀 直接进入 L5 复杂长句实战巡航（全键盘综合 + 智能回炉）
+        </button>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
+        <strong style="font-size:13px;">📱💻 手机与电脑进度互传</strong>
+        <div style="font-size:12px;color:var(--muted);">
+          复制下方同步码发到微信，在另一台设备粘贴并点击“导入”即可无缝接力练习：
+        </div>
+        <input id="sync-box" type="text" class="sync-input" placeholder="点击“生成同步码”或在此粘贴另一台设备的同步码" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btn-export-sync" type="button" class="icon-btn">复制当前同步码</button>
+          <button id="btn-import-sync" type="button" class="icon-btn">粘贴导入进度</button>
+          <button id="btn-reset-data" type="button" class="icon-btn" style="color:var(--error);margin-left:auto;">重置全部记录</button>
+        </div>
+        <div id="sync-feedback" style="font-size:12px;color:var(--success);min-height:16px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./curriculum.js"></script>
+  <script src="./engine.js"></script>
+  <script>
+    (function () {
+      const C = window.XiaoheCurriculum;
+      const coach = new window.AutoPilotCoach(render);
+
+      // 主题管理
+      function applyTheme() {
+        const pref = coach.settings.theme;
+        const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = pref === 'dark' || (pref === 'auto' && sysDark);
+        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      }
+
+      // 构建键盘 DOM（仅构建一次，后续增量更新状态以保证移动端60fps零卡顿）
+      const keyElements = {};
+      function initKeyboardDOM() {
+        const container = document.getElementById('kb-container');
+        container.innerHTML = '';
+        C.KB_ROWS.forEach((row, rIdx) => {
+          const rowDiv = document.createElement('div');
+          rowDiv.className = 'kb-row r' + (rIdx + 1);
+          row.forEach((k) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'kb-key';
+            btn.dataset.key = k;
+            btn.innerHTML = `
+              <div class="k-top">
+                <span class="k-let">${k}</span>
+                <span class="k-sh"></span>
+              </div>
+              <div class="k-ym"></div>
+            `;
+
+            const trigger = (ev) => {
+              ev.preventDefault();
+              btn.classList.add('pressed');
+              setTimeout(() => btn.classList.remove('pressed'), 90);
+              coach.handleKey(k);
+            };
+            btn.addEventListener('touchstart', trigger, { passive: false });
+            btn.addEventListener('mousedown', trigger);
+
+            keyElements[k] = btn;
+            rowDiv.appendChild(btn);
+          });
+
+          // 第三排右侧配退格键，贴合真实手机键盘手感
+          if (rIdx === 2) {
+            const backBtn = document.createElement('button');
+            backBtn.type = 'button';
+            backBtn.className = 'kb-key';
+            backBtn.style.flex = '1.15';
+            backBtn.innerHTML = `<div style="margin:auto;font-size:15px;font-weight:700;color:var(--muted);">⌫</div>`;
+            const onBack = (ev) => {
+              ev.preventDefault();
+              coach.handleBackspace();
+            };
+            backBtn.addEventListener('touchstart', onBack, { passive: false });
+            backBtn.addEventListener('mousedown', onBack);
+            rowDiv.appendChild(backBtn);
+          }
+
+          container.appendChild(rowDiv);
+        });
+      }
+
+      function render() {
+        applyTheme();
+        const ch = C.CHAPTERS[coach.chapterIdx];
+        const lvlLabelMap = {
+          L1: 'L1 认路', L2: 'L2 单字', L3: 'L3 词组',
+          L4: 'L4 脱拼', L5: 'L5 长句', L5_REMEDIAL: '靶向回炉'
+        };
+
+        document.getElementById('top-chapter-name').textContent =
+          coach.level === 'L5' || coach.level === 'L5_REMEDIAL' ? '全键盘 · 复杂长句巡航' : ch.name;
+        document.getElementById('top-level-pill').textContent = lvlLabelMap[coach.level] || coach.level;
+
+        const m = coach.getGlobalMasteryCount();
+        document.getElementById('mastery-stat').textContent = `${m.done}/${m.total}键`;
+        document.getElementById('btn-sound').textContent = coach.settings.sound ? '🔊' : '🔇';
+        document.getElementById('btn-toggle-zone').textContent = coach.settings.colorZone ? '领地色: 开' : '领地色: 关';
+        document.getElementById('legend-tags').style.visibility = coach.settings.colorZone ? 'visible' : 'hidden';
+
+        // 五阶进度轨
+        const order = ['L1', 'L2', 'L3', 'L4', 'L5'];
+        const curOrderIdx = coach.level === 'L5_REMEDIAL' ? 4 : order.indexOf(coach.level);
+        document.querySelectorAll('.ladder-step').forEach((el, idx) => {
+          el.classList.toggle('active', idx === curOrderIdx);
+          el.classList.toggle('passed', idx < curOrderIdx);
+        });
+
+        // 晋级横幅
+        const bSlot = document.getElementById('banner-slot');
+        if (coach.levelUpBanner) {
+          bSlot.innerHTML = `<div class="banner-toast">✨ ${coach.levelUpBanner.title} · ${coach.levelUpBanner.subtitle}</div>`;
+        } else {
+          bSlot.innerHTML = '';
+        }
+
+        // 教练提示与本章新键达标指示灯
+        document.getElementById('coach-msg').textContent = coach.coachNotice;
+        const dotsEl = document.getElementById('focus-dots');
+        if (coach.level !== 'L5' && coach.level !== 'L5_REMEDIAL') {
+          dotsEl.innerHTML = ch.focusKeys.map((fk) => {
+            const ok = coach.isKeySingleMastered(fk);
+            return `<span class="f-dot ${ok ? 'ok' : ''}">${ok ? '✓ ' : ''}${fk.toUpperCase()}</span>`;
+          }).join('');
+        } else {
+          dotsEl.innerHTML = '';
+        }
+
+        // 中央汉字舞台或长句结算卡
+        const arena = document.getElementById('arena');
+        if (coach.lastSummary) {
+          const s = coach.lastSummary;
+          const weakDesc = s.weakKeys.length > 0
+            ? `检测到薄弱键 <strong>${s.weakKeys.map((k) => `${k.toUpperCase()}(${C.KEY_INFO[k].ym})`).join('、')}</strong>，点击下方自动进入 10 秒靶向回炉！`
+            : '全程零卡顿行云流水！直接进入下一条复杂长句。';
+          arena.innerHTML = `
+            <div class="summary-card">
+              <div style="font-size:15px;font-weight:800;color:var(--success);">本句完成！比全拼少敲 ${s.savedKeys} 下按键</div>
+              <div class="summary-metrics">
+                <div class="metric-item"><div class="metric-val">${s.cpm}</div><div class="metric-lbl">速度 (字/分)</div></div>
+                <div class="metric-item"><div class="metric-val">${s.acc}%</div><div class="metric-lbl">准确率</div></div>
+                <div class="metric-item"><div class="metric-val">${s.charCount}</div><div class="metric-lbl">完成字数</div></div>
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">${weakDesc}</div>
+              <button id="btn-next-after-sum" type="button" class="primary-btn">
+                ${s.weakKeys.length > 0 ? '开始 10 秒靶向强化 (Space)' : '继续下一条长句 (Space)'}
+              </button>
+            </div>
+          `;
+          document.getElementById('btn-next-after-sum').onclick = () => coach.proceedAfterSummary();
+        } else {
+          const item = coach.queue[coach.qIdx] || [];
+          const isLongSentence = item.length > 5;
+          if (!isLongSentence) {
+            // 大卡片模式 (L1 / L2 / L3 / 四字短语 / 微回炉)
+            arena.innerHTML = `<div class="tokens-large">${item.map((t, idx) => {
+              if (t.isPunct) return `<span style="font-size:24px;color:var(--muted);">${t.c}</span>`;
+              const isDone = idx < coach.tIdx;
+              const isCur = idx === coach.tIdx;
+              const showPy = coach.shouldShowTokenPinyin(isCur);
+              const showAns = coach.level === 'L1' || (isCur && (coach.curErrors >= 1 || coach.stallRevealed));
+
+              const s0 = isDone ? t.code[0] : (isCur && coach.subIdx === 1 ? coach.typedFirst : (showAns ? t.code[0] : '·'));
+              const s1 = isDone ? t.code[1] : (showAns ? t.code[1] : '·');
+
+              return `
+                <div class="tok-card ${isCur ? 'current' : ''} ${isDone ? 'done' : ''}">
+                  <div class="tok-hanzi">${t.c}</div>
+                  <div class="tok-py">${showPy ? t.py : ''}</div>
+                  <div class="tok-slots">
+                    <span class="slot-box ${isDone || (isCur && coach.subIdx === 1) ? 'ok' : (isCur && coach.subIdx === 0 ? 'wait' : '')}">${s0}</span>
+                    <span class="slot-box ${isDone ? 'ok' : (isCur && coach.subIdx === 1 ? 'wait' : '')}">${s1}</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}</div>`;
+          } else {
+            // 流式长句模式 (L4短句 / L5复杂长句)
+            arena.innerHTML = `<div class="sentence-flow">${item.map((t, idx) => {
+              if (t.isPunct) return `<div class="sent-char punct"><span class="s-tip"></span><span class="s-hz">${t.c}</span></div>`;
+              const isDone = idx < coach.tIdx;
+              const isCur = idx === coach.tIdx;
+              const showPy = coach.shouldShowTokenPinyin(isCur);
+              let topTip = '';
+              if (isCur) {
+                if (showPy) {
+                  topTip = `${t.py}(${t.code.toUpperCase()})`;
+                } else if (coach.subIdx === 1) {
+                  topTip = `${coach.typedFirst.toUpperCase()}_`;
+                }
+              }
+              return `
+                <div class="sent-char ${isDone ? 'done' : ''} ${isCur ? 'current' : ''}">
+                  <span class="s-tip">${topTip}</span>
+                  <span class="s-hz">${t.c}</span>
+                </div>
+              `;
+            }).join('')}</div>`;
+          }
+        }
+
+        // 底部进度提示
+        document.getElementById('queue-progress').textContent =
+          coach.level === 'L5' ? `长句巡航 #${coach.l5Cursor + 1}` : `本阶进度 ${Math.min(coach.qIdx + 1, coach.queue.length)}/${coach.queue.length}`;
+
+        const curTok = coach.getCurrentToken();
+        const expKey = coach.getExpectedKey();
+        if (!coach.lastSummary && curTok && (coach.level === 'L1' || coach.curErrors >= 1 || coach.stallRevealed)) {
+          document.getElementById('sub-hint').textContent = `当前按 [${expKey.toUpperCase()}]：${C.KEY_INFO[expKey].tip}`;
+        } else {
+          document.getElementById('sub-hint').textContent = '停顿 1.5 秒自动浮现防卡壳提示';
+        }
+
+        // 更新26键状态
+        const hlKey = coach.shouldHighlightTarget() ? expKey : '';
+        Object.keys(keyElements).forEach((k) => {
+          const btn = keyElements[k];
+          const info = C.KEY_INFO[k];
+          const showHint = coach.shouldShowKeycapHint(k);
+          const zoneCls = (coach.settings.colorZone && info.zone > 0) ? `z-${info.zone}` : '';
+          const hlCls = (k === coach.wrongKeyFlash) ? 'wrong-hl' : (k === hlKey ? 'target-hl' : '');
+          btn.className = `kb-key ${zoneCls} ${hlCls}`;
+          btn.querySelector('.k-sh').textContent = (showHint && info.sh) ? info.sh : '';
+          btn.querySelector('.k-ym').textContent = showHint ? info.ym : '';
+        });
+      }
+
+      // 电脑物理键盘监听
+      window.addEventListener('keydown', (e) => {
+        if (document.getElementById('menu-modal').classList.contains('open')) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          coach.handleBackspace();
+          return;
+        }
+        if (coach.lastSummary && (e.key === ' ' || e.key === 'Enter')) {
+          e.preventDefault();
+          coach.proceedAfterSummary();
+          return;
+        }
+        if (/^[a-zA-Z]$/.test(e.key)) {
+          e.preventDefault();
+          const k = e.key.toLowerCase();
+          const btn = keyElements[k];
+          if (btn) {
+            btn.classList.add('pressed');
+            setTimeout(() => btn.classList.remove('pressed'), 90);
+          }
+          coach.handleKey(k);
+        }
+      });
+
+      // 顶部与弹窗事件
+      document.querySelectorAll('.ladder-step').forEach((btn) => {
+        btn.onclick = () => coach.startLevel(coach.chapterIdx, btn.dataset.lvl, false);
+      });
+
+      document.getElementById('btn-sound').onclick = () => {
+        coach.settings.sound = !coach.settings.sound;
+        coach.save();
+        render();
+      };
+
+      document.getElementById('btn-theme').onclick = () => {
+        const order = ['auto', 'dark', 'light'];
+        coach.settings.theme = order[(order.indexOf(coach.settings.theme) + 1) % order.length];
+        coach.save();
+        render();
+      };
+
+      document.getElementById('btn-toggle-zone').onclick = () => {
+        coach.settings.colorZone = !coach.settings.colorZone;
+        coach.save();
+        render();
+      };
+
+      // 菜单弹窗
+      const modal = document.getElementById('menu-modal');
+      function openMenu() {
+        const listEl = document.getElementById('chapter-list');
+        listEl.innerHTML = C.CHAPTERS.map((ch, idx) => {
+          const passed = coach.completedChapters.includes(idx);
+          const isCur = coach.level !== 'L5' && idx === coach.chapterIdx;
+          return `
+            <button type="button" data-ch="${idx}" class="ch-item ${isCur ? 'cur' : ''}">
+              <div style="font-size:13px;font-weight:700;">${passed ? '✅ ' : ''}${ch.name}</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px;">核心：${ch.badge}</div>
+            </button>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.ch-item').forEach((b) => {
+          b.onclick = () => {
+            modal.classList.remove('open');
+            coach.startLevel(Number(b.dataset.ch), 'L1', false);
+          };
+        });
+
+        document.getElementById('sync-feedback').textContent = '';
+        modal.classList.add('open');
+      }
+
+      document.getElementById('btn-open-menu').onclick = openMenu;
+      document.getElementById('btn-close-menu').onclick = () => modal.classList.remove('open');
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.remove('open');
+      });
+
+      document.getElementById('btn-jump-l5').onclick = () => {
+        modal.classList.remove('open');
+        coach.startLevel(5, 'L5', true);
+      };
+
+      document.getElementById('btn-export-sync').onclick = async () => {
+        const code = coach.exportSyncCode();
+        const box = document.getElementById('sync-box');
+        box.value = code;
+        box.select();
+        try {
+          await navigator.clipboard.writeText(code);
+          document.getElementById('sync-feedback').textContent = '✓ 已复制同步码到剪贴板！发到手机粘贴即可同步。';
+        } catch (e) {
+          document.getElementById('sync-feedback').textContent = '已生成同步码，请长按输入框全选复制。';
+        }
+      };
+
+      document.getElementById('btn-import-sync').onclick = () => {
+        const val = document.getElementById('sync-box').value;
+        const fb = document.getElementById('sync-feedback');
+        try {
+          coach.importSyncCode(val);
+          fb.style.color = 'var(--success)';
+          fb.textContent = '✓ 进度同步成功！';
+          setTimeout(() => modal.classList.remove('open'), 600);
+        } catch (err) {
+          fb.style.color = 'var(--error)';
+          fb.textContent = err.message || '同步码无效';
+        }
+      };
+
+      document.getElementById('btn-reset-data').onclick = () => {
+        coach.resetAll();
+        modal.classList.remove('open');
+      };
+
+      // 注册 PWA Service Worker
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      initKeyboardDOM();
+      render();
+    })();
+  </script>
+</body>
+</html>
