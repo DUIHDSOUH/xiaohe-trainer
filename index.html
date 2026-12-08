@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#2563eb" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=2" />
   <title>小鹤双拼 · AI自动驾驶教练</title>
 </head>
 <body>
@@ -104,23 +104,24 @@
     </div>
   </div>
 
-  <script src="./curriculum.js"></script>
-  <script src="./engine.js"></script>
+  <script src="./curriculum.js?v=2"></script>
+  <script src="./engine.js?v=2"></script>
   <script>
     (function () {
       const C = window.XiaoheCurriculum;
-      const coach = new window.AutoPilotCoach(render);
+      const keyElements = {};
+      const modal = document.getElementById('menu-modal');
+      let coach = null;
 
       // 主题管理
       function applyTheme() {
+        if (!coach) return;
         const pref = coach.settings.theme;
         const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         const isDark = pref === 'dark' || (pref === 'auto' && sysDark);
         document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
       }
-
       // 构建键盘 DOM（仅构建一次，后续增量更新状态以保证移动端60fps零卡顿）
-      const keyElements = {};
       function initKeyboardDOM() {
         const container = document.getElementById('kb-container');
         container.innerHTML = '';
@@ -174,6 +175,7 @@
       }
 
       function render() {
+        if (!coach) return;
         applyTheme();
         const ch = C.CHAPTERS[coach.chapterIdx];
         const lvlLabelMap = {
@@ -298,7 +300,7 @@
 
         const curTok = coach.getCurrentToken();
         const expKey = coach.getExpectedKey();
-        if (!coach.lastSummary && curTok && (coach.level === 'L1' || coach.curErrors >= 1 || coach.stallRevealed)) {
+        if (!coach.lastSummary && curTok && expKey && C.KEY_INFO[expKey] && (coach.level === 'L1' || coach.curErrors >= 1 || coach.stallRevealed)) {
           document.getElementById('sub-hint').textContent = `当前按 [${expKey.toUpperCase()}]：${C.KEY_INFO[expKey].tip}`;
         } else {
           document.getElementById('sub-hint').textContent = '停顿 1.5 秒自动浮现防卡壳提示';
@@ -369,7 +371,6 @@
       };
 
       // 菜单弹窗
-      const modal = document.getElementById('menu-modal');
       function openMenu() {
         const listEl = document.getElementById('chapter-list');
         listEl.innerHTML = C.CHAPTERS.map((ch, idx) => {
@@ -443,6 +444,8 @@
       }
 
       initKeyboardDOM();
+      coach = new window.AutoPilotCoach();
+      coach.onChange = render;
       render();
     })();
   </script>

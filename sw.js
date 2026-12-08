@@ -1,10 +1,10 @@
-const CACHE_NAME = 'xiaohe-coach-v1';
+const CACHE_NAME = 'xiaohe-coach-v2';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './curriculum.js',
-  './engine.js',
+  './styles.css?v=2',
+  './curriculum.js?v=2',
+  './engine.js?v=2',
   './manifest.json'
 ];
 
