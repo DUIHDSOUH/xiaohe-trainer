@@ -7,40 +7,58 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#2563eb" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=2" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
   <title>小鹤双拼 · AI自动驾驶教练</title>
 </head>
 <body>
   <div class="app-shell">
-    <!-- 顶部栏 -->
+    <!-- 顶部实时状态与工具栏 -->
     <header class="topbar">
-      <button id="btn-open-menu" type="button" class="chapter-trigger">
-        <span id="top-chapter-name">第1章 · 翘舌三兄弟</span>
-        <span id="top-level-pill" class="level-pill">L1</span>
-        <span style="color:var(--muted);font-size:11px;">▾</span>
+      <button id="btn-open-menu" type="button" class="brand-btn">
+        <span>小鹤速成</span>
+        <span style="font-size:11px;color:var(--primary);font-weight:600;">同步/设置 ▾</span>
       </button>
+
+      <div class="live-telemetry">
+        <span id="tele-speed" class="tele-pill"><strong>0</strong> 字/分</span>
+        <span id="tele-acc" class="tele-pill">准确率 <strong>100%</strong></span>
+        <span id="tele-combo" class="tele-pill" style="display:none;">🔥 x0</span>
+      </div>
+
       <div class="top-actions">
-        <span id="mastery-stat" class="icon-btn" style="cursor:default;font-family:monospace;">0/23键</span>
-        <button id="btn-sound" type="button" class="icon-btn" title="按键音效">🔊</button>
-        <button id="btn-theme" type="button" class="icon-btn" title="切换亮/暗主题">🌓</button>
+        <button id="btn-sound" type="button" class="icon-btn" title="音效开关">🔊</button>
+        <button id="btn-theme" type="button" class="icon-btn" title="切换深浅主题">🌓</button>
       </div>
     </header>
 
-    <!-- 五阶自动驾驶进度轨（可点击任意阶梯体验或跳级） -->
-    <nav class="ladder-bar">
-      <button data-lvl="L1" class="ladder-step">L1 认路</button>
-      <button data-lvl="L2" class="ladder-step">L2 单字盲打</button>
-      <button data-lvl="L3" class="ladder-step">L3 双字词</button>
-      <button data-lvl="L4" class="ladder-step">L4 脱拼短语</button>
-      <button data-lvl="L5" class="ladder-step">L5 复杂长句</button>
-    </nav>
+    <!-- 6大记忆分区 + 第7站全区混合句子大考 横向闯关轨 -->
+    <nav id="zone-track" class="zone-track"></nav>
+
+    <!-- 主界面常驻控制栏：左侧区内4步(含本区句子考) + 右侧三档提示模式开关 -->
+    <section class="control-strip">
+      <div id="step-tabs" class="step-tabs"></div>
+
+      <div class="hint-bar-row" style="display:flex;align-items:center;gap:5px;">
+        <div class="hint-switch-group" role="group" aria-label="提示模式切换">
+          <button type="button" data-hm="delay2s" class="hint-opt">⏱️ 2秒提示</button>
+          <button type="button" data-hm="blind" class="hint-opt">🙈 纯盲打</button>
+          <button type="button" data-hm="always" class="hint-opt">👁️ 全程提示</button>
+        </div>
+        <button id="btn-peek" type="button" class="peek-btn" title="临时提示当前按键 (快捷键 Tab)">💡 瞄一眼</button>
+      </div>
+    </section>
 
     <!-- 中央主练习舞台 -->
     <main class="stage-box">
+      <!-- 2.0秒可视化渐缩倒计时细条 -->
+      <div class="countdown-track">
+        <div id="countdown-fill" class="countdown-fill"></div>
+      </div>
+
       <div id="banner-slot"></div>
 
       <div class="coach-bar">
-        <div id="coach-msg" style="flex:1;min-width:180px;"></div>
+        <div id="coach-msg" style="flex:1;min-width:160px;"></div>
         <div id="focus-dots" class="focus-dots"></div>
       </div>
 
@@ -48,11 +66,11 @@
 
       <div class="stage-footer">
         <span id="queue-progress">进度 1/6</span>
-        <span id="sub-hint">两下一字 · 自动推进</span>
+        <span id="sub-hint">两下一字</span>
       </div>
     </main>
 
-    <!-- 底部沉底人体工学26键触控键盘 -->
+    <!-- 底部沉底26键人体工学触控键盘 -->
     <section class="keyboard-wrap">
       <div class="kb-legend">
         <div class="legend-tags" id="legend-tags">
@@ -66,34 +84,26 @@
           领地色: 开
         </button>
       </div>
-      <div id="kb-container" style="display:flex;flex-direction:column;gap:5px;"></div>
+      <div id="kb-container" style="display:flex;flex-direction:column;gap:4.5px;"></div>
     </section>
   </div>
 
-  <!-- 章节选择 / 直达长句 / 跨端同步抽屉 -->
+  <!-- 跨端同步与全局进度弹窗 -->
   <div id="menu-modal" class="modal-mask">
     <div class="modal-panel">
       <div style="display:flex;align-items:center;justify-content:space-between;">
-        <strong style="font-size:15px;">训练导航与跨端同步</strong>
+        <strong style="font-size:15px;">全局掌握度与跨端同步</strong>
         <button id="btn-close-menu" type="button" class="icon-btn">关闭 ✕</button>
       </div>
 
-      <div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
-          自动驾驶模式会按「认路 → 单字盲打 ≤1.3s → 双字词 → 脱拼短语 → 复杂长句」自动晋级，你也可随时手动跳章：
-        </div>
-        <div id="chapter-list" class="ch-grid"></div>
-        <button id="btn-jump-l5" type="button" class="primary-btn" style="width:100%;margin-top:10px;">
-          🚀 直接进入 L5 复杂长句实战巡航（全键盘综合 + 智能回炉）
-        </button>
-      </div>
+      <div id="modal-mastery-summary" style="font-size:12px;padding:10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);line-height:1.6;"></div>
 
-      <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
-        <strong style="font-size:13px;">📱💻 手机与电脑进度互传</strong>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <strong style="font-size:13px;">📱💻 手机与电脑进度同步码</strong>
         <div style="font-size:12px;color:var(--muted);">
           复制下方同步码发到微信，在另一台设备粘贴并点击“导入”即可无缝接力练习：
         </div>
-        <input id="sync-box" type="text" class="sync-input" placeholder="点击“生成同步码”或在此粘贴另一台设备的同步码" />
+        <input id="sync-box" type="text" class="sync-input" placeholder="点击“复制当前同步码”或粘贴另一台设备的同步码" />
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="btn-export-sync" type="button" class="icon-btn">复制当前同步码</button>
           <button id="btn-import-sync" type="button" class="icon-btn">粘贴导入进度</button>
@@ -104,16 +114,16 @@
     </div>
   </div>
 
-  <script src="./curriculum.js?v=2"></script>
-  <script src="./engine.js?v=2"></script>
+  <script src="./curriculum.js?v=3"></script>
+  <script src="./engine.js?v=3"></script>
   <script>
     (function () {
       const C = window.XiaoheCurriculum;
       const keyElements = {};
       const modal = document.getElementById('menu-modal');
       let coach = null;
+      let lastTimerSeq = -1;
 
-      // 主题管理
       function applyTheme() {
         if (!coach) return;
         const pref = coach.settings.theme;
@@ -121,7 +131,8 @@
         const isDark = pref === 'dark' || (pref === 'auto' && sysDark);
         document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
       }
-      // 构建键盘 DOM（仅构建一次，后续增量更新状态以保证移动端60fps零卡顿）
+
+      // 构建26键键盘 + 触控放大预览气泡
       function initKeyboardDOM() {
         const container = document.getElementById('kb-container');
         container.innerHTML = '';
@@ -134,6 +145,7 @@
             btn.className = 'kb-key';
             btn.dataset.key = k;
             btn.innerHTML = `
+              <div class="key-popup">${k}</div>
               <div class="k-top">
                 <span class="k-let">${k}</span>
                 <span class="k-sh"></span>
@@ -141,25 +153,38 @@
               <div class="k-ym"></div>
             `;
 
-            const trigger = (ev) => {
-              ev.preventDefault();
+            let popTimer = null;
+            const showPop = (isTouch) => {
               btn.classList.add('pressed');
-              setTimeout(() => btn.classList.remove('pressed'), 90);
-              coach.handleKey(k);
+              if (isTouch) btn.classList.add('popping');
+              clearTimeout(popTimer);
+              popTimer = setTimeout(() => {
+                btn.classList.remove('pressed');
+                btn.classList.remove('popping');
+              }, 130);
             };
-            btn.addEventListener('touchstart', trigger, { passive: false });
-            btn.addEventListener('mousedown', trigger);
+
+            btn.addEventListener('touchstart', (ev) => {
+              ev.preventDefault();
+              showPop(true);
+              coach.handleKey(k);
+            }, { passive: false });
+
+            btn.addEventListener('mousedown', (ev) => {
+              ev.preventDefault();
+              showPop(false);
+              coach.handleKey(k);
+            });
 
             keyElements[k] = btn;
             rowDiv.appendChild(btn);
           });
 
-          // 第三排右侧配退格键，贴合真实手机键盘手感
           if (rIdx === 2) {
             const backBtn = document.createElement('button');
             backBtn.type = 'button';
             backBtn.className = 'kb-key';
-            backBtn.style.flex = '1.15';
+            backBtn.style.flex = '1.18';
             backBtn.innerHTML = `<div style="margin:auto;font-size:15px;font-weight:700;color:var(--muted);">⌫</div>`;
             const onBack = (ev) => {
               ev.preventDefault();
@@ -174,45 +199,111 @@
         });
       }
 
+      // 渲染顶部 6大分区 + 终极混合句子考 路线轨
+      function renderZoneTrack() {
+        const track = document.getElementById('zone-track');
+        const zonesHtml = C.CHAPTERS.map((ch, idx) => {
+          const grade = coach.passedZones[idx];
+          const active = coach.zoneIdx === idx;
+          const badge = grade ? `🏅${grade} ` : '';
+          return `<button type="button" data-z="${idx}" class="zone-chip ${active ? 'active' : ''} ${grade ? 'passed' : ''}">${badge}${ch.shortName}</button>`;
+        }).join('');
+
+        const mixedActive = coach.zoneIdx === 6;
+        const mixedBtn = `<button type="button" data-z="6" class="zone-chip mixed-tab ${mixedActive ? 'active' : ''}">🏆 终极混合句子考</button>`;
+        track.innerHTML = zonesHtml + mixedBtn;
+
+        track.querySelectorAll('.zone-chip').forEach((b) => {
+          b.onclick = () => {
+            const z = Number(b.dataset.z);
+            if (z === 6) coach.startStep(6, 'MIXED', false);
+            else coach.startStep(z, 'S1', false);
+          };
+        });
+      }
+
+      // 渲染区内4步（含每区独立句子考）或混合考控制条
+      function renderStepTabs() {
+        const box = document.getElementById('step-tabs');
+        if (coach.zoneIdx === 6) {
+          const curNum = (coach.mixedCursor % C.COMPLEX_SENTENCES.length) + 1;
+          box.innerHTML = `
+            <div class="step-tab active" style="cursor:default;">🏆 全区混合长句 #${curNum}/${C.COMPLEX_SENTENCES.length}</div>
+            <button type="button" id="btn-skip-mixed" class="step-tab" style="flex:0 0 auto;padding:5px 12px;">换一句 ↻</button>
+          `;
+          document.getElementById('btn-skip-mixed').onclick = () => {
+            coach.mixedCursor = (coach.mixedCursor + 1) % C.COMPLEX_SENTENCES.length;
+            coach.startStep(6, 'MIXED', false);
+          };
+        } else {
+          const steps = [
+            { id: 'S1', lbl: '① 认键' },
+            { id: 'S2', lbl: '② 单字盲打' },
+            { id: 'S3', lbl: '③ 词组' },
+            { id: 'S4', lbl: '④ 本区句子考' }
+          ];
+          box.innerHTML = steps.map((st) =>
+            `<button type="button" data-st="${st.id}" class="step-tab ${coach.step === st.id ? 'active' : ''}">${st.lbl}</button>`
+          ).join('');
+          box.querySelectorAll('.step-tab').forEach((b) => {
+            b.onclick = () => coach.startStep(coach.zoneIdx, b.dataset.st, false);
+          });
+        }
+      }
+
       function render() {
         if (!coach) return;
         applyTheme();
-        const ch = C.CHAPTERS[coach.chapterIdx];
-        const lvlLabelMap = {
-          L1: 'L1 认路', L2: 'L2 单字', L3: 'L3 词组',
-          L4: 'L4 脱拼', L5: 'L5 长句', L5_REMEDIAL: '靶向回炉'
-        };
+        renderZoneTrack();
+        renderStepTabs();
 
-        document.getElementById('top-chapter-name').textContent =
-          coach.level === 'L5' || coach.level === 'L5_REMEDIAL' ? '全键盘 · 复杂长句巡航' : ch.name;
-        document.getElementById('top-level-pill').textContent = lvlLabelMap[coach.level] || coach.level;
+        // 顶部实时速度/准确率/连击仪表盘
+        const live = coach.getLiveStats();
+        document.getElementById('tele-speed').innerHTML = `<strong>${live.cpm}</strong> 字/分`;
+        document.getElementById('tele-acc').innerHTML = `准确率 <strong>${live.acc}%</strong>`;
+        const comboEl = document.getElementById('tele-combo');
+        if (coach.combo >= 3) {
+          comboEl.style.display = 'inline-block';
+          comboEl.className = 'tele-pill tele-combo';
+          comboEl.textContent = `🔥 连击 x${coach.combo}`;
+        } else {
+          comboEl.style.display = 'none';
+        }
 
-        const m = coach.getGlobalMasteryCount();
-        document.getElementById('mastery-stat').textContent = `${m.done}/${m.total}键`;
         document.getElementById('btn-sound').textContent = coach.settings.sound ? '🔊' : '🔇';
         document.getElementById('btn-toggle-zone').textContent = coach.settings.colorZone ? '领地色: 开' : '领地色: 关';
         document.getElementById('legend-tags').style.visibility = coach.settings.colorZone ? 'visible' : 'hidden';
 
-        // 五阶进度轨
-        const order = ['L1', 'L2', 'L3', 'L4', 'L5'];
-        const curOrderIdx = coach.level === 'L5_REMEDIAL' ? 4 : order.indexOf(coach.level);
-        document.querySelectorAll('.ladder-step').forEach((el, idx) => {
-          el.classList.toggle('active', idx === curOrderIdx);
-          el.classList.toggle('passed', idx < curOrderIdx);
+        // 三档提示模式开关激活态
+        document.querySelectorAll('.hint-opt').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.hm === coach.settings.hintMode);
         });
+        document.getElementById('btn-peek').style.display =
+          (coach.settings.hintMode === 'always' || coach.summaryReport) ? 'none' : 'inline-block';
 
-        // 晋级横幅
-        const bSlot = document.getElementById('banner-slot');
-        if (coach.levelUpBanner) {
-          bSlot.innerHTML = `<div class="banner-toast">✨ ${coach.levelUpBanner.title} · ${coach.levelUpBanner.subtitle}</div>`;
+        // 2.0秒可视化倒计时细条控制
+        const cdFill = document.getElementById('countdown-fill');
+        if (coach.isCountdownActive()) {
+          if (coach.timerSeq !== lastTimerSeq) {
+            lastTimerSeq = coach.timerSeq;
+            cdFill.className = 'countdown-fill ' + (coach.timerSeq % 2 === 0 ? 'run-a' : 'run-b');
+          }
         } else {
-          bSlot.innerHTML = '';
+          lastTimerSeq = -1;
+          cdFill.className = 'countdown-fill';
         }
 
-        // 教练提示与本章新键达标指示灯
+        // 晋级浮层横幅
+        const bSlot = document.getElementById('banner-slot');
+        bSlot.innerHTML = coach.levelUpBanner
+          ? `<div class="banner-toast">✨ ${coach.levelUpBanner.title} · ${coach.levelUpBanner.subtitle}</div>`
+          : '';
+
+        // 教练提示与本区键位盲打达标绿灯
         document.getElementById('coach-msg').textContent = coach.coachNotice;
         const dotsEl = document.getElementById('focus-dots');
-        if (coach.level !== 'L5' && coach.level !== 'L5_REMEDIAL') {
+        if (coach.zoneIdx < 6 && coach.step !== 'REMEDIAL') {
+          const ch = C.CHAPTERS[coach.zoneIdx];
           dotsEl.innerHTML = ch.focusKeys.map((fk) => {
             const ok = coach.isKeySingleMastered(fk);
             return `<span class="f-dot ${ok ? 'ok' : ''}">${ok ? '✓ ' : ''}${fk.toUpperCase()}</span>`;
@@ -221,39 +312,56 @@
           dotsEl.innerHTML = '';
         }
 
-        // 中央汉字舞台或长句结算卡
+        // 中央汉字练习舞台 vs S/A/B 句子考结算战报
         const arena = document.getElementById('arena');
-        if (coach.lastSummary) {
-          const s = coach.lastSummary;
-          const weakDesc = s.weakKeys.length > 0
-            ? `检测到薄弱键 <strong>${s.weakKeys.map((k) => `${k.toUpperCase()}(${C.KEY_INFO[k].ym})`).join('、')}</strong>，点击下方自动进入 10 秒靶向回炉！`
-            : '全程零卡顿行云流水！直接进入下一条复杂长句。';
+        if (coach.summaryReport) {
+          const rep = coach.summaryReport;
+          const hasWeak = rep.weakKeys.length > 0;
+          const weakNames = rep.weakKeys.map((k) => `${k.toUpperCase()}(${C.KEY_INFO[k].ym})`).join('、');
+          const nextText = rep.kind === 'ZONE_EXAM'
+            ? (rep.zoneIdx + 1 < C.CHAPTERS.length ? `进入第${rep.zoneIdx + 2}区` : '进入终极混合句子大考')
+            : '下一条混合长句';
+
           arena.innerHTML = `
             <div class="summary-card">
-              <div style="font-size:15px;font-weight:800;color:var(--success);">本句完成！比全拼少敲 ${s.savedKeys} 下按键</div>
+              <div class="grade-circle grade-${rep.grade}">${rep.grade}</div>
+              <div style="font-size:15px;font-weight:800;">${rep.title}</div>
+              <div style="font-size:12px;color:var(--success);margin-top:2px;">比全拼少敲 ${rep.savedKeys} 次按键</div>
               <div class="summary-metrics">
-                <div class="metric-item"><div class="metric-val">${s.cpm}</div><div class="metric-lbl">速度 (字/分)</div></div>
-                <div class="metric-item"><div class="metric-val">${s.acc}%</div><div class="metric-lbl">准确率</div></div>
-                <div class="metric-item"><div class="metric-val">${s.charCount}</div><div class="metric-lbl">完成字数</div></div>
+                <div class="metric-item"><div class="metric-val">${rep.cpm}</div><div class="metric-lbl">速度 (字/分)</div></div>
+                <div class="metric-item"><div class="metric-val">${rep.acc}%</div><div class="metric-lbl">准确率</div></div>
+                <div class="metric-item"><div class="metric-val">${rep.chars}</div><div class="metric-lbl">测试字数</div></div>
               </div>
-              <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">${weakDesc}</div>
-              <button id="btn-next-after-sum" type="button" class="primary-btn">
-                ${s.weakKeys.length > 0 ? '开始 10 秒靶向强化 (Space)' : '继续下一条长句 (Space)'}
-              </button>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:11px;">
+                ${hasWeak ? `句子中检测到卡顿/按错键：<strong>${weakNames}</strong>` : '全程盲打零短板，节奏极佳！'}
+              </div>
+              <div class="btn-row">
+                ${hasWeak ? `<button id="act-sum-drill" type="button" class="primary-btn">⚡ 10秒强化薄弱键再${nextText} (Space)</button>` : ''}
+                <button id="act-sum-next" type="button" class="${hasWeak ? 'icon-btn' : 'primary-btn'}">
+                  ${hasWeak ? `跳过强化直接${nextText}` : `🚀 ${nextText} (Space)`}
+                </button>
+                <button id="act-sum-retry" type="button" class="icon-btn">重测本轮 ↻</button>
+              </div>
             </div>
           `;
-          document.getElementById('btn-next-after-sum').onclick = () => coach.proceedAfterSummary();
+          const btnDrill = document.getElementById('act-sum-drill');
+          if (btnDrill) btnDrill.onclick = () => coach.proceedAfterSummary('default');
+          document.getElementById('act-sum-next').onclick = () => coach.proceedAfterSummary('skip_drill');
+          document.getElementById('act-sum-retry').onclick = () => coach.proceedAfterSummary('retry');
         } else {
           const item = coach.queue[coach.qIdx] || [];
-          const isLongSentence = item.length > 5;
-          if (!isLongSentence) {
-            // 大卡片模式 (L1 / L2 / L3 / 四字短语 / 微回炉)
-            arena.innerHTML = `<div class="tokens-large">${item.map((t, idx) => {
+          const isSentence = item.length > 4;
+          const badgeHtml = coach.lastHitBadge
+            ? `<div class="hit-badge ${coach.lastHitBadge.tone}">${coach.lastHitBadge.text}</div>`
+            : `<div style="height:23px;"></div>`;
+
+          if (!isSentence) {
+            arena.innerHTML = badgeHtml + `<div class="tokens-large">${item.map((t, idx) => {
               if (t.isPunct) return `<span style="font-size:24px;color:var(--muted);">${t.c}</span>`;
               const isDone = idx < coach.tIdx;
               const isCur = idx === coach.tIdx;
               const showPy = coach.shouldShowTokenPinyin(isCur);
-              const showAns = coach.level === 'L1' || (isCur && (coach.curErrors >= 1 || coach.stallRevealed));
+              const showAns = isCur && coach.isHintRevealedNow();
 
               const s0 = isDone ? t.code[0] : (isCur && coach.subIdx === 1 ? coach.typedFirst : (showAns ? t.code[0] : '·'));
               const s1 = isDone ? t.code[1] : (showAns ? t.code[1] : '·');
@@ -270,19 +378,15 @@
               `;
             }).join('')}</div>`;
           } else {
-            // 流式长句模式 (L4短句 / L5复杂长句)
-            arena.innerHTML = `<div class="sentence-flow">${item.map((t, idx) => {
+            arena.innerHTML = badgeHtml + `<div class="sentence-flow">${item.map((t, idx) => {
               if (t.isPunct) return `<div class="sent-char punct"><span class="s-tip"></span><span class="s-hz">${t.c}</span></div>`;
               const isDone = idx < coach.tIdx;
               const isCur = idx === coach.tIdx;
               const showPy = coach.shouldShowTokenPinyin(isCur);
               let topTip = '';
               if (isCur) {
-                if (showPy) {
-                  topTip = `${t.py}(${t.code.toUpperCase()})`;
-                } else if (coach.subIdx === 1) {
-                  topTip = `${coach.typedFirst.toUpperCase()}_`;
-                }
+                if (showPy) topTip = `${t.py}(${t.code.toUpperCase()})`;
+                else if (coach.subIdx === 1) topTip = `${coach.typedFirst.toUpperCase()}_`;
               }
               return `
                 <div class="sent-char ${isDone ? 'done' : ''} ${isCur ? 'current' : ''}">
@@ -294,19 +398,29 @@
           }
         }
 
-        // 底部进度提示
-        document.getElementById('queue-progress').textContent =
-          coach.level === 'L5' ? `长句巡航 #${coach.l5Cursor + 1}` : `本阶进度 ${Math.min(coach.qIdx + 1, coach.queue.length)}/${coach.queue.length}`;
+        // 舞台底栏进度与实时提示语
+        if (coach.step === 'S4') {
+          document.getElementById('queue-progress').textContent = `本区测试句 ${Math.min(coach.qIdx + 1, coach.queue.length)}/${coach.queue.length}`;
+        } else if (coach.step === 'MIXED') {
+          document.getElementById('queue-progress').textContent = `混合大考句 #${(coach.mixedCursor % C.COMPLEX_SENTENCES.length) + 1}/${C.COMPLEX_SENTENCES.length}`;
+        } else {
+          document.getElementById('queue-progress').textContent = `进度 ${Math.min(coach.qIdx + 1, coach.queue.length)}/${coach.queue.length}`;
+        }
 
         const curTok = coach.getCurrentToken();
         const expKey = coach.getExpectedKey();
-        if (!coach.lastSummary && curTok && expKey && C.KEY_INFO[expKey] && (coach.level === 'L1' || coach.curErrors >= 1 || coach.stallRevealed)) {
-          document.getElementById('sub-hint').textContent = `当前按 [${expKey.toUpperCase()}]：${C.KEY_INFO[expKey].tip}`;
+        if (!coach.summaryReport && curTok && expKey && C.KEY_INFO[expKey] && coach.isHintRevealedNow()) {
+          document.getElementById('sub-hint').textContent = `提示按 [${expKey.toUpperCase()}]：${C.KEY_INFO[expKey].tip}`;
         } else {
-          document.getElementById('sub-hint').textContent = '停顿 1.5 秒自动浮现防卡壳提示';
+          const modeTips = {
+            delay2s: '⏱️ 2秒提示开启中：2秒内打出计入盲打达标',
+            blind: '🙈 纯盲打开启中：永不自动提示（忘死可点“💡瞄一眼”）',
+            always: '👁️ 全程提示开启中'
+          };
+          document.getElementById('sub-hint').textContent = modeTips[coach.settings.hintMode];
         }
 
-        // 更新26键状态
+        // 更新底部26键视觉状态
         const hlKey = coach.shouldHighlightTarget() ? expKey : '';
         Object.keys(keyElements).forEach((k) => {
           const btn = keyElements[k];
@@ -314,24 +428,31 @@
           const showHint = coach.shouldShowKeycapHint(k);
           const zoneCls = (coach.settings.colorZone && info.zone > 0) ? `z-${info.zone}` : '';
           const hlCls = (k === coach.wrongKeyFlash) ? 'wrong-hl' : (k === hlKey ? 'target-hl' : '');
-          btn.className = `kb-key ${zoneCls} ${hlCls}`;
+          const popping = btn.classList.contains('popping') ? 'popping' : '';
+          const pressed = btn.classList.contains('pressed') ? 'pressed' : '';
+          btn.className = `kb-key ${zoneCls} ${hlCls} ${popping} ${pressed}`.trim();
           btn.querySelector('.k-sh').textContent = (showHint && info.sh) ? info.sh : '';
           btn.querySelector('.k-ym').textContent = showHint ? info.ym : '';
         });
       }
 
-      // 电脑物理键盘监听
+      // 物理键盘事件绑定
       window.addEventListener('keydown', (e) => {
-        if (document.getElementById('menu-modal').classList.contains('open')) return;
+        if (modal.classList.contains('open')) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          coach.peekOnce();
+          return;
+        }
         if (e.key === 'Backspace') {
           e.preventDefault();
           coach.handleBackspace();
           return;
         }
-        if (coach.lastSummary && (e.key === ' ' || e.key === 'Enter')) {
+        if (coach.summaryReport && (e.key === ' ' || e.key === 'Enter')) {
           e.preventDefault();
-          coach.proceedAfterSummary();
+          coach.proceedAfterSummary('default');
           return;
         }
         if (/^[a-zA-Z]$/.test(e.key)) {
@@ -346,10 +467,12 @@
         }
       });
 
-      // 顶部与弹窗事件
-      document.querySelectorAll('.ladder-step').forEach((btn) => {
-        btn.onclick = () => coach.startLevel(coach.chapterIdx, btn.dataset.lvl, false);
+      // 三档提示模式开关点击
+      document.querySelectorAll('.hint-opt').forEach((btn) => {
+        btn.onclick = () => coach.setHintMode(btn.dataset.hm);
       });
+
+      document.getElementById('btn-peek').onclick = () => coach.peekOnce();
 
       document.getElementById('btn-sound').onclick = () => {
         coach.settings.sound = !coach.settings.sound;
@@ -370,41 +493,23 @@
         render();
       };
 
-      // 菜单弹窗
-      function openMenu() {
-        const listEl = document.getElementById('chapter-list');
-        listEl.innerHTML = C.CHAPTERS.map((ch, idx) => {
-          const passed = coach.completedChapters.includes(idx);
-          const isCur = coach.level !== 'L5' && idx === coach.chapterIdx;
-          return `
-            <button type="button" data-ch="${idx}" class="ch-item ${isCur ? 'cur' : ''}">
-              <div style="font-size:13px;font-weight:700;">${passed ? '✅ ' : ''}${ch.name}</div>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px;">核心：${ch.badge}</div>
-            </button>
-          `;
-        }).join('');
-
-        listEl.querySelectorAll('.ch-item').forEach((b) => {
-          b.onclick = () => {
-            modal.classList.remove('open');
-            coach.startLevel(Number(b.dataset.ch), 'L1', false);
-          };
-        });
-
+      // 设置与跨端同步码弹窗
+      document.getElementById('btn-open-menu').onclick = () => {
+        const m = coach.getGlobalMasteryCount();
+        const passedCnt = Object.keys(coach.passedZones).length;
+        document.getElementById('modal-mastery-summary').innerHTML = `
+          <div>🎯 核心键位盲打掌握：<strong>${m.done} / ${m.total}</strong> 键</div>
+          <div>🏅 分区句子考已通关：<strong>${passedCnt} / ${C.CHAPTERS.length}</strong> 个分区</div>
+          <div>🔥 历史最高盲打连击：<strong>${coach.maxCombo}</strong> 字</div>
+        `;
         document.getElementById('sync-feedback').textContent = '';
         modal.classList.add('open');
-      }
+      };
 
-      document.getElementById('btn-open-menu').onclick = openMenu;
       document.getElementById('btn-close-menu').onclick = () => modal.classList.remove('open');
       modal.addEventListener('click', (e) => {
         if (e.target === modal) modal.classList.remove('open');
       });
-
-      document.getElementById('btn-jump-l5').onclick = () => {
-        modal.classList.remove('open');
-        coach.startLevel(5, 'L5', true);
-      };
 
       document.getElementById('btn-export-sync').onclick = async () => {
         const code = coach.exportSyncCode();
@@ -413,9 +518,9 @@
         box.select();
         try {
           await navigator.clipboard.writeText(code);
-          document.getElementById('sync-feedback').textContent = '✓ 已复制同步码到剪贴板！发到手机粘贴即可同步。';
+          document.getElementById('sync-feedback').textContent = '✓ 已复制同步码到剪贴板！';
         } catch (e) {
-          document.getElementById('sync-feedback').textContent = '已生成同步码，请长按输入框全选复制。';
+          document.getElementById('sync-feedback').textContent = '已生成同步码，请长按全选复制。';
         }
       };
 
@@ -438,9 +543,8 @@
         modal.classList.remove('open');
       };
 
-      // 注册 PWA Service Worker
       if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=3').catch(() => {});
       }
 
       initKeyboardDOM();
